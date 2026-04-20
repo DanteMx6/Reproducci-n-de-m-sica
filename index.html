@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Lista de Música</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #111;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+
+.hidden {
+  display: none;
+}
+
+input {
+  width: 60%;
+  padding: 10px;
+  border-radius: 5px;
+  border: none;
+  margin: 5px;
+}
+
+button {
+  padding: 10px 15px;
+  border-radius: 5px;
+  border: none;
+  cursor: pointer;
+}
+
+.add { background: #1db954; color: white; }
+.admin-btn { background: #e74c3c; color: white; }
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  display: inline-block;
+  margin: 10px;
+  position: relative;
+  width: 140px;
+}
+
+img {
+  width: 140px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.activo {
+  border: 3px solid #1db954;
+}
+
+.delete {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: red;
+  border-radius: 50%;
+  padding: 5px;
+  display: none;
+}
+
+.admin .delete {
+  display: block;
+}
+
+.nombre {
+  font-size: 12px;
+  margin-top: 5px;
+  color: #ccc;
+}
+
+iframe {
+  margin-top: 20px;
+  width: 90%;
+  height: 200px;
+  border-radius: 10px;
+}
+
+.cola {
+  margin-top: 20px;
+  background: #222;
+  padding: 15px;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- 🔥 LOGIN -->
+<div id="login">
+  <h2>👤 Ingresa tu nombre</h2>
+  <input id="nombreInput" placeholder="Tu nombre">
+  <button onclick="entrar()">Entrar</button>
+</div>
+
+<!-- 🔥 APP -->
+<div id="app" class="hidden">
+
+<h1>🎵 Lista de Música</h1>
+
+<input id="urlInput" placeholder="Pega URL de YouTube">
+<button class="add" onclick="agregar()">Agregar</button>
+
+<br>
+
+<input type="password" id="adminPass" placeholder="Contraseña admin">
+<button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">Admin OFF</button>
+
+<ul id="lista"></ul>
+
+<iframe id="player" allow="autoplay" allowfullscreen></iframe>
+
+<div class="cola">
+  <h3>🎧 Reproduciendo ahora</h3>
+  <div id="actual"></div>
+
+  <h3>⏭️ Siguiente</h3>
+  <div id="siguiente"></div>
+</div>
+
+</div>
+
+<script>
+let urls = [];
+let actualIndex = -1;
+let esAdmin = false;
+let nombreUsuario = "";
+
+/* STORAGE */
+function guardar() {
+  localStorage.setItem("playlist", JSON.stringify(urls));
+}
+function cargar() {
+  const data = localStorage.getItem("playlist");
+  if (data) urls = JSON.parse(data);
+}
+
+/* LOGIN */
+function entrar() {
+  const nombre = document.getElementById("nombreInput").value.trim();
+  if (!nombre) return alert("Pon tu nombre");
+
+  nombreUsuario = nombre;
+
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+
+  mostrarLista();
+}
+
+/* ADMIN */
+function toggleAdmin() {
+  const pass = document.getElementById("adminPass").value;
+  const btn = document.getElementById("adminBtn");
+
+  if (esAdmin) {
+    esAdmin = false;
+    btn.textContent = "Admin OFF";
+    mostrarLista();
+    return;
+  }
+
+  if (pass === "2026") {
+    esAdmin = true;
+    btn.textContent = "Admin ON 🔥";
+    document.getElementById("adminPass").value = "";
+    mostrarLista();
+  } else {
+    alert("Contraseña incorrecta");
+  }
+}
+
+/* UTILS */
+function extraerID(url) {
+  const reg = /(?:youtube\.com\/.*v=|youtu\.be\/)([^&]+)/;
+  const m = url.match(reg);
+  return m ? m[1] : null;
+}
+
+/* LISTA */
+function agregar() {
+  const input = document.getElementById("urlInput");
+  const id = extraerID(input.value);
+
+  if (!id) return alert("URL no válida");
+
+  urls.push({
+    id: id,
+    user: nombreUsuario
+  });
+
+  guardar();
+
+  input.value = "";
+  mostrarLista();
+
+  if (actualIndex === -1) reproducir(0);
+}
+
+function eliminar(i) {
+  urls.splice(i, 1);
+  guardar();
+  mostrarLista();
+}
+
+/* REPRODUCCIÓN */
+function reproducir(index) {
+  actualIndex = index;
+
+  const item = urls[index];
+  if (!item) return;
+
+  const player = document.getElementById("player");
+  player.src = `https://www.youtube.com/embed/${item.id}?autoplay=1`;
+
+  mostrarLista();
+}
+
+/* UI */
+function mostrarLista() {
+  const lista = document.getElementById("lista");
+  lista.innerHTML = "";
+
+  urls.forEach((item, i) => {
+    const li = document.createElement("li");
+
+    if (i === actualIndex) li.classList.add("activo");
+    if (esAdmin) li.classList.add("admin");
+
+    const img = document.createElement("img");
+    img.src = `https://img.youtube.com/vi/${item.id}/0.jpg`;
+    img.onclick = () => reproducir(i);
+
+    li.appendChild(img);
+
+    // 👑 mostrar nombre SOLO en admin
+    if (esAdmin) {
+      const nombre = document.createElement("div");
+      nombre.className = "nombre";
+      nombre.textContent = item.user;
+      li.appendChild(nombre);
+    }
+
+    const del = document.createElement("div");
+    del.textContent = "❌";
+    del.className = "delete";
+    del.onclick = (e) => {
+      e.stopPropagation();
+      eliminar(i);
+    };
+
+    li.appendChild(del);
+    lista.appendChild(li);
+  });
+
+  actualizarCola();
+}
+
+function actualizarCola() {
+  const actual = document.getElementById("actual");
+  const siguiente = document.getElementById("siguiente");
+
+  actual.innerHTML = "";
+  siguiente.innerHTML = "";
+
+  if (urls[actualIndex]) {
+    const img = document.createElement("img");
+    img.src = `https://img.youtube.com/vi/${urls[actualIndex].id}/0.jpg`;
+    actual.appendChild(img);
+  }
+
+  if (urls[actualIndex + 1]) {
+    const img = document.createElement("img");
+    img.src = `https://img.youtube.com/vi/${urls[actualIndex + 1].id}/0.jpg`;
+    siguiente.appendChild(img);
+  }
+}
+
+/* INIT */
+cargar();
+</script>
+
+</body>
+</html>
